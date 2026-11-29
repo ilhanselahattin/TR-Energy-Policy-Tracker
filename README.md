@@ -55,6 +55,11 @@ klasörü yayımlanır. Ev sahibi sayfa, `?tab=…&year=…&facility=…` bağla
 durumunu sayfaya bildirir. Ayrıntılar aşağıdaki **Deployment** ve **Embedding**
 bölümlerinde.
 
+**Sunucusuz web sürümü.** `web/` klasöründeki sürüm aynı atlası R sunucusu olmadan,
+yalnızca tarayıcıda çalıştırır ve başka hiçbir sunucudan bir şey yüklemez. Veri
+`Rscript scripts/07_build_web.R` ile dışa aktarılır. Doğruluğu, gerçek `server.R`'nin
+çıktısıyla senaryo senaryo karşılaştırılarak sınanır. Ayrıntılar **Web version** bölümünde.
+
 **Kestirim yılları gözlem gibi çizilmez.** 2025 ve 2026 Climate TRACE'in kestirimidir;
 haritada kesik çizgili ve soluk, grafikte içi boş noktayla gösterilir. 2026 üstelik
 **kısmi** bir yıldır ve iki popülasyon için farklı uzunluktadır — sanayi 5 ay, enerji 6 ay.
@@ -327,6 +332,52 @@ are prefixed with `'`, so a spreadsheet cannot execute them as formulas.
 
 ---
 
+## Web version (no server)
+
+`web/` is the same atlas as static files: no R process, no hosting quota, and nothing
+loaded from another server — so it can sit on any static host (it runs on
+recepresearch.org, "araçlar"). It has the app's four tabs, filters, maps, panels, charts
+and CSV download, in the same Turkish.
+
+| File | Role |
+|---|---|
+| `web/atlas-core.js` | `app/server.R`, ported section by section: filters, the year join, marker sizes, every panel's text, the CSV. No DOM. |
+| `web/atlas.js` | The interface: tabs, controls, an SVG map and the two charts. |
+| `web/atlas.css` | The look, scoped to `.atlas`; a host re-skins it through `--atlas-*` properties. |
+| `web/data/` | Written by `scripts/07_build_web.R`: the processed tables, every label and colour sourced from `app/global.R`, and the basemap. |
+| `web/index.html` | A standalone page. |
+
+**The basemap.** Esri's tiles are the one thing the Shiny map loads from elsewhere, so the
+web map draws its own ground from Natural Earth (public domain) — the source this project
+already uses for province assignment — simplified at 600 m. Its zoom levels are Leaflet's
+(scale = 2^zoom), so the app's thresholds keep their meaning: zoom 4–14, quarter-step
+fitting, dots far out and symbols from zoom 8. Wheel zoom needs Ctrl/⌘ so an embedded map
+does not capture the page's scrolling.
+
+**How it is checked.** The port is only useful if it shows what the app shows.
+`tests/web/build_golden.R` starts the real `app/server.R` under `shiny::testServer()` and
+records, for 40 map scenarios (every year, each population, each ownership and route
+choice, provinces, switches, facilities that exercise every block of the detail panel),
+4 fleet scenarios and 3 downloads: the text of every panel, every marker sent to Leaflet
+(position, radius, colours, outline, dash, label, popup) and the CSV.
+`tests/web/test_web.mjs` drives `web/atlas-core.js` through the same scenarios and compares.
+
+```bash
+Rscript scripts/07_build_web.R          # refresh web/data/ after a pipeline run
+Rscript scripts/07_build_web.R --check  # fail if web/data/ is stale
+Rscript tests/web/build_golden.R        # record the app (golden.json, untracked)
+node tests/web/test_web.mjs             # 1795 checks
+```
+
+Two deliberate differences: the sources tab names Natural Earth instead of Esri as the
+ground, and a facility can also be found by name (a search box), which is the keyboard
+route to the detail panel that 300 unfocusable markers cannot offer.
+
+Embed it with `<div data-atlas></div>` and `<script type="module" src="web/atlas.js">`.
+The same query string opens a given view: `?tab=fleet&year=2025&fleet_year=2010&facility=…`.
+
+---
+
 ## Repository layout
 
 ```
@@ -337,6 +388,7 @@ data/raw/     downloaded sources (not tracked)
 data/processed/  facilities.rds, coverage matrices, SOURCES.md
 policies/     regulatory parameters as JSON, read at runtime
 scripts/      numbered ETL pipeline plus _sources.R helpers
+web/          the same atlas as static files, no server (see "Web version")
 ```
 
 Regulatory parameters live in `policies/*.json` and are **never hardcoded in R**. This is
