@@ -87,3 +87,9 @@ desktop.ini
 .vscode/
 .idea/
 *.swp
+
+# --- Web version test fixture ---------------------------------------------------
+# tests/web/build_golden.R records what the Shiny server shows for ~40 scenarios
+# (about 13 MB, every marker's popup in every scenario). It is rebuilt from the
+# app on demand, so it is not tracked: Rscript tests/web/build_golden.R
+tests/web/golden.json
