@@ -248,6 +248,24 @@ write_out(cols(g$policy_events, c(
   "title_tr", "summary_tr", "source_url", "derived_from")), "policy_events.json")
 
 
+# The sector symbols are the app's own files (app/www/icons/), copied so web/
+# can be published on its own. test-palette.R already ties their disc colours
+# to SECTOR_COLOURS; copying keeps that guarantee for the web version.
+ICON_SRC <- file.path(ROOT, "app", "www", "icons")
+ICON_OUT <- file.path(ROOT, "web", "icons")
+for (f in list.files(ICON_SRC, pattern = "\\.svg$")) {
+  src <- file.path(ICON_SRC, f); dst <- file.path(ICON_OUT, f)
+  if (CHECK) {
+    if (!file.exists(dst) || !identical(readBin(src, "raw", file.size(src)),
+                                        readBin(dst, "raw", file.size(dst))))
+      STALE <- c(STALE, file.path("icons", f))
+  } else {
+    dir.create(ICON_OUT, showWarnings = FALSE)
+    file.copy(src, dst, overwrite = TRUE)
+  }
+}
+
+
 # =============================================================================
 # 4. BASEMAP — Natural Earth, simplified
 # =============================================================================
